@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Simple placeholder mark: a cyan ring with a small tail (a stylised "Q"). Not official artwork. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:strokeColor="#FF22D3EE"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:pathData="M54,32 a22,22 0 1,0 0,44 a22,22 0 1,0 0,-44 z" />
+    <path
+        android:strokeColor="#FF22D3EE"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:pathData="M62,62 L76,76" />
+</vector>

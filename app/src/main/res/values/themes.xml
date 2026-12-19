@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Platform theme only (no AppCompat). Window colours match the Compose background
+         so there is no white flash while the activity starts. -->
+    <style name="Theme.Quake4" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/quake_navy</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

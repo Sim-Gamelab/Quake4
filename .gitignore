@@ -1,0 +1,28 @@
+# Gradle / Android Studio
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Signing material and secrets - never commit
+*.jks
+*.keystore
+keystore.properties
+google-services.json
+
+# Proprietary game data - never commit (users supply their own)
+*.zip
+*.pk4
+*.pk3
+*.exe
+*.dll
+*.so
+!app/src/main/jniLibs/**/*.so
+
+# OS
+.DS_Store
+Thumbs.db
