@@ -61,7 +61,7 @@ app/src/test/                JVM unit tests
 
 1. **Phase 1** - home screen and folder picker (done).
 2. **Phase 2** - deeper validation of the Quake 4 data (persisted folder access, exact expected-file checks, safe handling of odd paths/links, import if needed, progress, errors). A first read-only file check exists; the rest is open.
-3. **Phase 3** - engine feasibility audit (idTech 4 source/licensing, existing ports, native ARM64 vs. compatibility layers, Vulkan/OpenGL ES on Mali).
+3. **Phase 3** - engine feasibility audit (idTech 4 source/licensing, existing ports, native ARM64 vs. compatibility layers, Vulkan/OpenGL ES on Mali). A desk audit is written up in [docs/ENGINE_FEASIBILITY.md](docs/ENGINE_FEASIBILITY.md); its decisive on-device test has not been run yet.
 4. **Phase 4** - runtime integration, connecting the gamepad to the engine, external-controller support, lifecycle handling, optimisation for low-RAM devices.
 
 ## Current limitations
