@@ -15,27 +15,17 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import com.simgamelab.quake4.selection.SelectedZip
-import com.simgamelab.quake4.selection.ZipCandidate
-import com.simgamelab.quake4.selection.ZipCheck
-import com.simgamelab.quake4.selection.queryDisplayName
-import com.simgamelab.quake4.selection.queryMimeType
+import com.simgamelab.quake4.selection.SelectedFolder
+import com.simgamelab.quake4.selection.describeFolder
 import com.simgamelab.quake4.ui.Notice
 import com.simgamelab.quake4.ui.Quake4Home
 import com.simgamelab.quake4.ui.Quake4Theme
 
 private const val TAG = "Quake4.Main"
 
-/** MIME types offered to the picker. octet-stream is included because some providers label ZIPs that way. */
-private val PICKER_MIME_TYPES = arrayOf(
-    "application/zip",
-    "application/x-zip-compressed",
-    "application/octet-stream",
-)
-
-private val SelectedZipSaver = listSaver<SelectedZip?, String>(
-    save = { zip -> if (zip == null) emptyList() else listOf(zip.uri, zip.displayName) },
-    restore = { list -> if (list.size == 2) SelectedZip(list[0], list[1]) else null },
+private val SelectedFolderSaver = listSaver<SelectedFolder?, String>(
+    save = { folder -> if (folder == null) emptyList() else listOf(folder.uri, folder.displayName) },
+    restore = { list -> if (list.size == 2) SelectedFolder(list[0], list[1]) else null },
 )
 
 class MainActivity : ComponentActivity() {
@@ -48,17 +38,15 @@ class MainActivity : ComponentActivity() {
 
                 // Survives rotation and process death within the task. Persisting across app
                 // restarts (and keeping URI access) is Phase 2 work.
-                var selected by rememberSaveable(stateSaver = SelectedZipSaver) {
-                    mutableStateOf<SelectedZip?>(null)
+                var selected by rememberSaveable(stateSaver = SelectedFolderSaver) {
+                    mutableStateOf<SelectedFolder?>(null)
                 }
                 var notice by remember { mutableStateOf<Notice?>(null) }
-                var errorMessage by remember { mutableStateOf<String?>(null) }
 
                 val launcher = rememberLauncherForActivityResult(
-                    ActivityResultContracts.OpenDocument(),
+                    ActivityResultContracts.OpenDocumentTree(),
                 ) { uri ->
                     notice = null
-                    errorMessage = null
 
                     if (uri == null) {
                         // User backed out of the picker. Keep any earlier selection.
@@ -66,31 +54,27 @@ class MainActivity : ComponentActivity() {
                         return@rememberLauncherForActivityResult
                     }
 
-                    val name = resolver.queryDisplayName(uri)
-                    val mime = resolver.queryMimeType(uri)
-                    when (val check = ZipCandidate.check(name, mime)) {
-                        is ZipCheck.Accepted ->
-                            selected = SelectedZip(uri.toString(), check.displayName)
-                        is ZipCheck.Rejected ->
-                            // Keep the previous valid selection (if any) untouched.
-                            errorMessage = check.reason
+                    val folder = resolver.describeFolder(uri)
+                    if (folder == null) {
+                        // Keep the previous valid selection (if any) untouched.
+                        notice = Notice.NotAFolder
+                    } else {
+                        selected = folder
                     }
                 }
 
                 Quake4Home(
                     selected = selected,
                     notice = notice,
-                    errorMessage = errorMessage,
                     onSelectClick = {
                         notice = null
-                        errorMessage = null
                         try {
-                            launcher.launch(PICKER_MIME_TYPES)
+                            launcher.launch(null)
                         } catch (e: ActivityNotFoundException) {
-                            Log.e(TAG, "No document picker available", e)
+                            Log.e(TAG, "No folder picker available", e)
                             notice = Notice.PickerUnavailable
                         } catch (e: RuntimeException) {
-                            Log.e(TAG, "Failed to launch document picker", e)
+                            Log.e(TAG, "Failed to launch folder picker", e)
                             notice = Notice.PickerFailed
                         }
                     },

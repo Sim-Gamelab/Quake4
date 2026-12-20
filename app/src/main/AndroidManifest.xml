@@ -2,8 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-        Deliberately no <uses-permission> entries. The ZIP is chosen through the
-        Storage Access Framework (ACTION_OPEN_DOCUMENT), which grants per-file access
+        Deliberately no <uses-permission> entries. The folder is chosen through the
+        Storage Access Framework (ACTION_OPEN_DOCUMENT_TREE), which grants per-folder access
         without any storage permission.
     -->
 

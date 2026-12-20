@@ -2,7 +2,7 @@
 
 A dedicated Android port project for **Quake 4** by Sim Gamelab. This is not a multi-game launcher.
 
-> **Status: early development (Phase 1).** The app is a home screen with a ZIP picker. **The game does not run yet.** No engine is integrated, and no gameplay or device compatibility has been verified.
+> **Status: early development (Phase 1).** The app is a home screen with a folder picker. **The game does not run yet.** No engine is integrated, and no gameplay or device compatibility has been verified.
 
 - Package: `com.simgamelab.quake4`
 - Primary target: ARM64 Android (initially Samsung Galaxy A16 5G, 4 GB RAM, Mali GPU)
@@ -10,17 +10,17 @@ A dedicated Android port project for **Quake 4** by Sim Gamelab. This is not a m
 
 ## Legal
 
-You must supply your own, legally obtained Quake 4 game data. This repository and its APKs contain **no** proprietary game assets, game archives or game executables, and `.gitignore` blocks common game-data file types. Quake 4 is owned by its rights holders; this project is unofficial and unaffiliated.
+You must supply your own, legally obtained Quake 4 game data (kept in a folder on your device). This repository and its APKs contain **no** proprietary game assets, game archives or game executables, and `.gitignore` blocks common game-data file types. Quake 4 is owned by its rights holders; this project is unofficial and unaffiliated.
 
 ## What works in Phase 1 (by design)
 
 - Dark navy/black home screen with cyan accents and the title "Quake 4".
-- One button, **Select Quake 4 ZIP**, using the Storage Access Framework (`ACTION_OPEN_DOCUMENT`). No storage permissions are requested (the manifest declares none).
-- After picking, the file name and a "ZIP selected" status are shown; the button becomes **Select a different ZIP**.
-- Cancelling the picker, a missing picker app, and non-ZIP files show a message instead of crashing. A previously chosen ZIP is kept when a later attempt is cancelled or rejected.
-- The "is this a ZIP?" check uses only the file name and MIME type. **The ZIP is not opened, read, validated or imported yet.**
+- One button, **Select Folder**, using the Storage Access Framework (`ACTION_OPEN_DOCUMENT_TREE`). No storage permissions are requested (the manifest declares none).
+- After picking, the folder name and a "Folder selected" status are shown; the button becomes **Select a different folder**.
+- Cancelling the picker, a missing picker app, and an unusable result show a message instead of crashing. A previously chosen folder is kept when a later attempt is cancelled or rejected.
+- **The folder's contents are not read, validated or imported yet.**
 
-Not in Phase 1: importing/extracting, validating Quake 4 contents, a Play button, settings, or any engine.
+Not in Phase 1: reading or validating Quake 4 files, copying/importing, a Play button, settings, or any engine.
 
 ## Build
 
@@ -40,8 +40,8 @@ The GitHub Actions workflow in `.github/workflows/android.yml` runs the same two
 ```
 app/src/main/java/com/simgamelab/quake4/
   MainActivity.kt            picker launch + result handling
-  selection/ZipCandidate.kt  name/MIME check (pure Kotlin, unit-tested)
-  selection/UriInfo.kt       safe display-name / MIME lookups
+  selection/FolderLabel.kt   safe folder-name handling (pure Kotlin, unit-tested)
+  selection/FolderPicking.kt folder URI check + display-name lookup
   ui/Quake4Home.kt           home screen
   ui/Theme.kt                colours and theme
 app/src/test/                JVM unit tests
@@ -49,8 +49,8 @@ app/src/test/                JVM unit tests
 
 ## Roadmap
 
-1. **Phase 1** - home screen and ZIP picker (this).
-2. **Phase 2** - secure ZIP inspection and extraction into app-private storage (path traversal, symlink, duplicate-path and size protections), content validation, progress, persistence, with tests.
+1. **Phase 1** - home screen and folder picker (this).
+2. **Phase 2** - secure folder inspection and validation of the Quake 4 data (persisted folder access, expected-file checks, safe handling of odd paths/links, progress, errors), with tests.
 3. **Phase 3** - engine feasibility audit (idTech 4 source/licensing, existing ports, native ARM64 vs. compatibility layers, Vulkan/OpenGL ES on Mali).
 4. **Phase 4** - runtime integration, touch and controller input, lifecycle handling, optimisation for low-RAM devices.
 

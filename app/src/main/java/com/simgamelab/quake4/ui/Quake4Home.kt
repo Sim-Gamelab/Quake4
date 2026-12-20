@@ -31,25 +31,23 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.simgamelab.quake4.selection.SelectedZip
+import com.simgamelab.quake4.selection.SelectedFolder
 
 /** A short message shown under the status card. */
 enum class Notice(val text: String, val isError: Boolean) {
-    Cancelled("No file was chosen.", isError = false),
-    PickerUnavailable("No file picker is available on this device.", isError = true),
-    PickerFailed("Couldn't open the file picker. Please try again.", isError = true),
-    ReadFailed("Couldn't read that file. Please choose another.", isError = true),
+    Cancelled("No folder was chosen.", isError = false),
+    PickerUnavailable("No folder picker is available on this device.", isError = true),
+    PickerFailed("Couldn't open the folder picker. Please try again.", isError = true),
+    NotAFolder("That wasn't a usable folder. Please choose another.", isError = true),
 }
 
 /**
  * Phase 1 home screen: identity, one button, and the selection status. Nothing else.
- * [errorMessage] carries a specific rejection reason (e.g. "not a ZIP"); [notice] covers the rest.
  */
 @Composable
 fun Quake4Home(
-    selected: SelectedZip?,
+    selected: SelectedFolder?,
     notice: Notice?,
-    errorMessage: String?,
     onSelectClick: () -> Unit,
 ) {
     Box(
@@ -97,7 +95,7 @@ fun Quake4Home(
                 ),
             ) {
                 Text(
-                    text = if (selected == null) "Select Quake 4 ZIP" else "Select a different ZIP",
+                    text = if (selected == null) "Select Folder" else "Select a different folder",
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -106,13 +104,11 @@ fun Quake4Home(
             Spacer(Modifier.height(24.dp))
             StatusCard(selected)
 
-            val message = errorMessage ?: notice?.text
-            if (message != null) {
-                val isError = errorMessage != null || notice?.isError == true
+            if (notice != null) {
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    text = message,
-                    color = if (isError) QuakeColors.Error else QuakeColors.TextMuted,
+                    text = notice.text,
+                    color = if (notice.isError) QuakeColors.Error else QuakeColors.TextMuted,
                     fontSize = 14.sp,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -123,7 +119,7 @@ fun Quake4Home(
 }
 
 @Composable
-private fun StatusCard(selected: SelectedZip?) {
+private fun StatusCard(selected: SelectedFolder?) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -133,10 +129,10 @@ private fun StatusCard(selected: SelectedZip?) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (selected == null) {
-            Text(text = "No ZIP selected", color = QuakeColors.TextMuted, fontSize = 15.sp)
+            Text(text = "No folder selected", color = QuakeColors.TextMuted, fontSize = 15.sp)
         } else {
             Text(
-                text = "ZIP selected",
+                text = "Folder selected",
                 color = QuakeColors.Cyan,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
