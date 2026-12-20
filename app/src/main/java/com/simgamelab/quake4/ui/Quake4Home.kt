@@ -5,19 +5,21 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -31,9 +33,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.simgamelab.quake4.selection.ScanResult
+import com.simgamelab.quake4.selection.ScanStatus
+import com.simgamelab.quake4.selection.ScanUi
 import com.simgamelab.quake4.selection.SelectedFolder
+import com.simgamelab.quake4.selection.SetupKind
 
-/** A short message shown under the status card. */
+/** A short message shown under the status cards. */
 enum class Notice(val text: String, val isError: Boolean) {
     Cancelled("No folder was chosen.", isError = false),
     PickerUnavailable("No folder picker is available on this device.", isError = true),
@@ -42,84 +48,122 @@ enum class Notice(val text: String, val isError: Boolean) {
 }
 
 /**
- * Phase 1 home screen: identity, one button, and the selection status. Nothing else.
+ * Home screen (landscape, two panes): identity and buttons on the left, folder status and the
+ * file check on the right.
  */
 @Composable
 fun Quake4Home(
     selected: SelectedFolder?,
+    scan: ScanUi,
     notice: Notice?,
     onSelectClick: () -> Unit,
+    onStartClick: () -> Unit,
 ) {
-    Box(
+    Row(
         modifier = Modifier
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(QuakeColors.Navy, QuakeColors.Black)))
-            .safeDrawingPadding(),
-        contentAlignment = Alignment.Center,
+            .safeDrawingPadding()
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(
+        // Left pane: identity + actions.
+        Box(
             modifier = Modifier
-                .widthIn(max = 480.dp)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
+                .weight(1f)
+                .fillMaxHeight(),
+            contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = "Quake 4",
-                color = QuakeColors.TextPrimary,
-                fontSize = 44.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp,
-                textAlign = TextAlign.Center,
-            )
-            Spacer(Modifier.height(10.dp))
-            Box(
-                Modifier
-                    .width(48.dp)
-                    .height(3.dp)
-                    .background(QuakeColors.Cyan, RoundedCornerShape(2.dp)),
-            )
-            Spacer(Modifier.height(40.dp))
-
-            Button(
-                onClick = onSelectClick,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = QuakeColors.Cyan,
-                    contentColor = QuakeColors.Navy,
-                ),
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = if (selected == null) "Select Folder" else "Select a different folder",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    text = "Quake 4",
+                    color = QuakeColors.TextPrimary,
+                    fontSize = 44.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(10.dp))
+                Box(
+                    Modifier
+                        .width(48.dp)
+                        .height(3.dp)
+                        .background(QuakeColors.Cyan, RoundedCornerShape(2.dp)),
+                )
+                Spacer(Modifier.height(28.dp))
+
+                Button(
+                    onClick = onSelectClick,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = QuakeColors.Cyan,
+                        contentColor = QuakeColors.Navy,
+                    ),
+                ) {
+                    Text(
+                        text = if (selected == null) "Select Folder" else "Select a different folder",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+
+                Spacer(Modifier.height(12.dp))
+                OutlinedButton(
+                    onClick = onStartClick,
+                    enabled = selected != null && scan !is ScanUi.Scanning,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = QuakeColors.Cyan),
+                ) {
+                    Text(text = "Start (controls preview)", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "The game engine isn't connected yet, so the game itself can't run.",
+                    color = QuakeColors.TextMuted,
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center,
                 )
             }
+        }
 
-            Spacer(Modifier.height(24.dp))
-            StatusCard(selected)
-
-            if (notice != null) {
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    text = notice.text,
-                    color = if (notice.isError) QuakeColors.Error else QuakeColors.TextMuted,
-                    fontSize = 14.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                )
+        // Right pane: folder status, file check, messages.
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                StatusCard(selected)
+                if (selected != null) ScanCard(scan)
+                if (notice != null) {
+                    Text(
+                        text = notice.text,
+                        color = if (notice.isError) QuakeColors.Error else QuakeColors.TextMuted,
+                        fontSize = 14.sp,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun StatusCard(selected: SelectedFolder?) {
+private fun Card(content: @Composable () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -127,7 +171,12 @@ private fun StatusCard(selected: SelectedFolder?) {
             .padding(16.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
+    ) { content() }
+}
+
+@Composable
+private fun StatusCard(selected: SelectedFolder?) {
+    Card {
         if (selected == null) {
             Text(text = "No folder selected", color = QuakeColors.TextMuted, fontSize = 15.sp)
         } else {
@@ -144,10 +193,63 @@ private fun StatusCard(selected: SelectedFolder?) {
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+@Composable
+private fun ScanCard(scan: ScanUi) {
+    Card {
+        Text(
+            text = "File check",
+            color = QuakeColors.Cyan,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        when (scan) {
+            ScanUi.Idle, ScanUi.Scanning ->
+                Text("Checking files…", color = QuakeColors.TextMuted, fontSize = 15.sp)
+            is ScanUi.Done -> ScanDetails(scan.result)
+        }
+    }
+}
+
+@Composable
+private fun ScanDetails(result: ScanResult) {
+    val (headline, isError) = when (result.status) {
+        ScanStatus.Valid -> {
+            val where = result.baseFolder ?: "the chosen folder"
+            "Quake 4 data found: ${result.pk4Count} .pk4 file(s) in $where" to false
+        }
+        ScanStatus.BaseFolderEmpty ->
+            "${result.baseFolder} was found, but it contains no .pk4 files." to true
+        ScanStatus.NoQuake4Data ->
+            "No q4base folder found. Choose the folder that contains q4base." to true
+        ScanStatus.Unreadable ->
+            "Couldn't read that folder. Try choosing it again." to true
+    }
+    Text(
+        text = headline,
+        color = if (isError) QuakeColors.Error else QuakeColors.TextPrimary,
+        fontSize = 15.sp,
+    )
+
+    if (result.status != ScanStatus.Unreadable) {
+        if (result.setupFiles.isEmpty()) {
             Text(
-                text = "Game data isn't checked or imported yet.",
+                text = "No setup or installer file found next to the data.",
                 color = QuakeColors.TextMuted,
                 fontSize = 13.sp,
+            )
+        } else {
+            result.setupFiles.forEach { file ->
+                val kind = if (file.kind == SetupKind.Installer) "installer" else "game executable"
+                Text(text = "${file.name} ($kind)", color = QuakeColors.TextPrimary, fontSize = 14.sp)
+            }
+            Text(
+                text = "These are PC files. Android can't run them directly; the game needs an Android engine, which is the next step.",
+                color = QuakeColors.TextMuted,
+                fontSize = 12.sp,
             )
         }
     }

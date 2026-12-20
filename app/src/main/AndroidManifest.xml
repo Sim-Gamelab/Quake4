@@ -17,6 +17,8 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation"
             android:theme="@style/Theme.Quake4">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
