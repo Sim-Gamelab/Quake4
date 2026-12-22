@@ -2,7 +2,7 @@
 
 ## Status
 
-This branch prepares the integration boundary; it does **not** yet contain a playable native engine or a distributable APK. Do not label a build as playable until the native engine, renderer and game module are packaged and verified on a device.
+The native workflow now builds the upstream ARM64 engine and packages its SDL Android host as a Quake 4 APK using this project's application ID. The host includes folder-based retail-data import and its own touch-control setup. The CI build and device gameplay are still unverified until the workflow succeeds and the APK is tested on a physical device. The existing Kotlin/Compose screen remains a preview and is not the launcher used by this native APK.
 
 ## Selected engine
 
@@ -19,7 +19,7 @@ Source instructions: [Android build guide](https://github.com/DarkMatter-Product
 
 ## Native build workflow
 
-Use the repository's **Actions → openQ4 Native Android Engine (experimental) → Run workflow** to compile upstream openQ4 and package an ARM64 debug APK as a CI artifact. The artifact is named `openq4-upstream-arm64-debug`. This deliberately builds the upstream standalone host as a separate diagnostic artifact; it does **not** yet replace this repository's Compose app, and it is not evidence that the app's selected SAF folder or touch controls are connected to the engine. The workflow checks out upstream `main`, so reproducible releases still need an explicitly reviewed and pinned upstream commit.
+Use **Actions → Quake 4 Integrated Native Android APK**. It builds the engine, renderer, game module, SDL3 and OpenAL for `arm64-v8a`, then packages the upstream Android host as `com.simgamelab.quake4`. The artifact is named `quake4-native-arm64-debug`. This native APK uses the upstream host's folder import and touch settings; it does not yet use the Compose preview screen. The workflow checks out upstream `main`, so reproducible releases still need an explicitly reviewed and pinned upstream commit.
 
 ## Integration sequence
 
@@ -33,6 +33,10 @@ Use the repository's **Actions → openQ4 Native Android Engine (experimental) �
 
 The upstream engine is GPL-licensed and the Quake 4 SDK game module is covered by the Quake 4 SDK Limited Use License Agreement according to upstream's licensing notes. The compatibility and distribution implications of shipping both together have not been legally resolved here. Before publishing a combined APK, review the exact upstream `LICENSING.md`, preserve all third-party notices and obtain qualified legal guidance if needed. Never include retail game archives or other proprietary Quake 4 assets in this repository or CI artifact.
 
-## Current limitation
+## Remaining validation and limitations
 
-The existing Android app is a Kotlin/Compose folder picker and controls preview. Its current CI workflow builds that app only. This document deliberately does not claim native engine integration, game boot, or device validation.
+- Wait for the native CI job to finish and verify the APK contains all required ARM64 libraries.
+- Install the APK and test import, single-player boot, rendering, touch controls, memory and frame rate on a physical device.
+- The current Compose preview UI is not reused by the native APK; the native APK uses the upstream Android setup screen and game activity.
+- Do not claim Mali/Adreno compatibility or playable status based only on a successful compile.
+- Review the upstream licensing terms before distributing the combined APK.
