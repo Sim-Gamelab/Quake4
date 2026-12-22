@@ -22,25 +22,39 @@ fun Context.engineStatuses(): List<EngineStatus> =
         }
         .filter { it.installed || !it.app.showOnlyWhenInstalled }
 
-/** Opens the engine app's main screen. Returns false if it could not be opened. */
+/**
+ * Opens the engine app. If the app declares a deep link, that is tried first (it selects Quake 4);
+ * on any failure the app's normal launcher screen is opened instead. Returns false if neither works.
+ */
 fun Context.openEngine(app: EngineApp): Boolean {
-    val intent = try {
+    val link = app.deepLink
+    if (link != null) {
+        val deep = Intent(link.action)
+            .setClassName(app.packageName, link.activityClass)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        link.extras.forEach { (key, value) -> deep.putExtra(key, value) }
+        if (tryStart(deep, "deep link for ${app.packageName}")) return true
+    }
+
+    val launch = try {
         packageManager.getLaunchIntentForPackage(app.packageName)
     } catch (e: Exception) {
         Log.w(TAG, "Could not query ${app.packageName}", e)
         null
     } ?: return false
 
-    return try {
-        startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        true
-    } catch (e: ActivityNotFoundException) {
-        Log.w(TAG, "Engine app has no launchable activity", e)
-        false
-    } catch (e: SecurityException) {
-        Log.w(TAG, "Not allowed to launch ${app.packageName}", e)
-        false
-    }
+    return tryStart(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), "launcher for ${app.packageName}")
+}
+
+private fun Context.tryStart(intent: Intent, what: String): Boolean = try {
+    startActivity(intent)
+    true
+} catch (e: ActivityNotFoundException) {
+    Log.w(TAG, "Could not start $what: no matching activity", e)
+    false
+} catch (e: SecurityException) {
+    Log.w(TAG, "Could not start $what: not allowed", e)
+    false
 }
 
 /** Opens a web page in the user's browser. Returns false if nothing can handle it. */

@@ -9,6 +9,19 @@ data class EngineApp(
     val note: String,
     /** If true, the app is only listed when it is already installed. */
     val showOnlyWhenInstalled: Boolean = false,
+    /** Label of the Open button. */
+    val openLabel: String = "Open",
+    /**
+     * Optional deep link: an exported activity plus string extras that select Quake 4. If starting it
+     * fails, the app's normal launcher screen is opened instead.
+     */
+    val deepLink: DeepLink? = null,
+)
+
+data class DeepLink(
+    val activityClass: String,
+    val action: String,
+    val extras: Map<String, String>,
 )
 
 data class EngineStatus(val app: EngineApp, val installed: Boolean)
@@ -23,7 +36,16 @@ object KnownEngines {
         label = "idTech4A++",
         packageName = "com.karin.idTech4Amm",
         installPageUrl = "https://apt.izzysoft.de/fdroid/index/apk/com.karin.idTech4Amm",
-        note = "Android port of the Quake 4 engine (OpenGL ES).",
+        note = "Android port of the Quake 4 engine (OpenGL ES). Opens with Quake 4 selected; set the game data folder in its settings and press its start button.",
+        openLabel = "Open Quake 4",
+        // Same intent as the app's own "Quake 4" shortcut (res/xml/shortcuts.xml in its source, master branch):
+        // GameLauncher is exported, and its extra game=quake4 switches the launcher to Quake 4.
+        // Read from source, not run: the installed version may differ.
+        deepLink = DeepLink(
+            activityClass = "com.n0n3m4.DIII4A.GameLauncher",
+            action = "android.intent.action.VIEW",
+            extras = mapOf("game" to "quake4"),
+        ),
     )
 
     /**

@@ -99,6 +99,21 @@ The project target is a Samsung Galaxy A16 5G. Search results titled the device 
 - Winlator/Box64 compatibility for Quake 4 specifically.
 - Any performance, memory or APK-size figures.
 
+## 10. Follow-up: integration findings (2026-12-22)
+
+Read from a shallow clone of [glKarin/com.n0n3m4.diii4a](https://github.com/glKarin/com.n0n3m4.diii4a) (master). Source was only read, never built or run.
+
+**Embedding the engine in this app: not done, and why**
+- **Size/effort (verified):** the clone is ~1.7 GB / ~48,000 files (`Q3E` 1.2 GB, `doom3` 179 MB). It has three parts: `Q3E` (frontend and native glue), `idTech4Amm` (launcher) and `doom3` (engine and game source). Embedding means vendoring or submoduling this, building the native code with the NDK, and wiring the Java/native bridge. That is a large job that cannot be tested from the build sandbox.
+- **Licensing (verified facts, unresolved question):** the repository declares GPLv3 and contains Raven's Quake 4 game code in `doom3/neo/quake4` (282 files, Raven markers in the headers). I found no SDK EULA text in the files I searched. openQ4's LICENSING.md says Quake 4 SDK-derived game code falls under the Quake 4 SDK Limited Use License Agreement, which restricts commercial use and distribution. Putting that code into this project's public repository or APK is distribution. I cannot resolve that; it needs a proper legal read.
+- So the project uses a launcher approach for now (below).
+
+**How another app can start Quake 4 in idTech4A++ (verified from its source)**
+- `GameLauncher` is `exported="true"`. The app's own static shortcut for Quake 4 uses `action=VIEW`, class `com.n0n3m4.DIII4A.GameLauncher`, extra `game=quake4`, and `GameLauncher` reads that extra and calls `ChangeGame`. This app sends the same intent.
+- `Q3EMain` (the game activity) is also exported and reads extras `game` and `command`, but this app does not use it directly.
+- The game data folder is **not** an intent extra: it comes from the app's own saved settings (default `<external storage>/diii4a`). So the user sets the folder inside idTech4A++ once.
+- Not verified: that this works on the installed version (source is master; the IzzyOnDroid listing showed an older build) or on the target phone.
+
 ## Sources
 
 - [openQ4 README](https://github.com/themuffinator/openq4)

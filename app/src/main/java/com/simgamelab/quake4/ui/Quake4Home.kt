@@ -262,7 +262,7 @@ private fun EnginesCard(
                     OutlinedButton(
                         onClick = { onOpen(status.app) },
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = QuakeColors.Cyan),
-                    ) { Text("Open") }
+                    ) { Text(status.app.openLabel) }
                 } else if (status.app.installPageUrl != null) {
                     OutlinedButton(
                         onClick = { onGet(status.app) },
