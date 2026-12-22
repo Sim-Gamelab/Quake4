@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
@@ -72,10 +73,15 @@ class MainActivity : ComponentActivity() {
             Quake4Theme {
                 val resolver = LocalContext.current.contentResolver
 
-                // Survives rotation and process death within the task. Persisting across app
-                // restarts (and keeping URI access) is later work.
+                // Persist the selected folder and Android's read grant across app restarts.
+                // The SAF URI, not a guessed filesystem path, is the durable source of truth.
+                val folderPrefs = remember { getSharedPreferences("quake4_folder", Context.MODE_PRIVATE) }
                 var selected by rememberSaveable(stateSaver = SelectedFolderSaver) {
-                    mutableStateOf<SelectedFolder?>(null)
+                    val savedUri = folderPrefs.getString("tree_uri", null)
+                    val restored = savedUri?.let { raw ->
+                        runCatching { resolver.describeFolder(Uri.parse(raw)) }.getOrNull()
+                    }
+                    mutableStateOf(restored)
                 }
                 var screenName by rememberSaveable { mutableStateOf(Screen.Home.name) }
                 val screen = Screen.valueOf(screenName)
@@ -147,7 +153,28 @@ class MainActivity : ComponentActivity() {
                         // Keep the previous valid selection (if any) untouched.
                         notice = Notice.NotAFolder
                     } else {
+                        // A persisted SAF grant lets the app re-scan the user's own game folder
+                        // after process death/reboot without requesting broad storage permission.
+                        val granted = try {
+                            contentResolver.takePersistableUriPermission(
+                                uri,
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                            )
+                            true
+                        } catch (e: SecurityException) {
+                            Log.w(TAG, "Folder provider did not offer a persistable read grant", e)
+                            false
+                        }
                         selected = folder
+                        if (granted) {
+                            folderPrefs.edit()
+                                .putString("tree_uri", uri.toString())
+                                .putString("display_name", folder.displayName)
+                                .apply()
+                        } else {
+                            folderPrefs.edit().clear().apply()
+                            notice = Notice.FolderAccessNotPersisted
+                        }
                     }
                 }
 
