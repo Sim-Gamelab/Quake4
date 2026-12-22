@@ -133,8 +133,15 @@ jobs:
           if old_stb not in source:
               raise SystemExit("Could not find stb_vorbis dependency declaration")
           source = source.replace(old_stb, new_stb, 1)
-          old_zlib = "  zlibng_dep = subproject(\\n    'zlib-ng',\\n    default_options: fallback_opt + ['tests=disabled', 'gzfileop=false', 'zlib-compat=false'],\\n  ).get_variable('zlib_ng_dep')"
-          new_zlib = "  zlibng_sp = subproject(\\n    'zlib-ng',\\n    default_options: fallback_opt + ['tests=disabled', 'gzfileop=false', 'zlib-compat=false'],\\n  )\\n  zlibng_dep = zlibng_sp.get_variable('zlib_ng_dep')"
+          old_zlib = """  zlibng_dep = subproject(
+            'zlib-ng',
+            default_options: fallback_opt + ['tests=disabled', 'gzfileop=false', 'zlib-compat=false'],
+          ).get_variable('zlib_ng_dep')"""
+          new_zlib = """  zlibng_sp = subproject(
+            'zlib-ng',
+            default_options: fallback_opt + ['tests=disabled', 'gzfileop=false', 'zlib-compat=false'],
+          )
+          zlibng_dep = zlibng_sp.get_variable('zlib_ng_dep')"""
           if old_zlib not in source:
               raise SystemExit("Could not find zlib-ng dependency declaration")
           source = source.replace(old_zlib, new_zlib, 1)
