@@ -52,6 +52,8 @@ enum class Notice(val text: String, val isError: Boolean) {
     EngineFailed("Couldn't open that. Check that the app is installed.", isError = true),
     PathCopied("Path copied.", isError = false),
     FolderAccessNotPersisted("This folder provider cannot keep access after the app closes. Choose a folder from a provider that supports persistent access.", isError = true),
+    ZipSelected("ZIP selected. Import and extraction are the next step; the engine is not connected yet.", isError = false),
+    ZipAccessNotPersisted("Could not keep access to this ZIP after closing the app. Choose it again when needed.", isError = true),
 }
 
 /**
@@ -61,6 +63,8 @@ enum class Notice(val text: String, val isError: Boolean) {
 @Composable
 fun Quake4Home(
     selected: SelectedFolder?,
+    selectedZipName: String?,
+    onSelectZipClick: () -> Unit,
     scan: ScanUi,
     notice: Notice?,
     engines: List<EngineStatus>,
@@ -126,6 +130,15 @@ fun Quake4Home(
                     )
                 }
 
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = onSelectZipClick,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = QuakeColors.Cyan),
+                ) {
+                    Text(if (selectedZipName == null) "Select Quake 4 ZIP" else "ZIP: $selectedZipName", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
                 Spacer(Modifier.height(12.dp))
                 OutlinedButton(
                     onClick = onStartClick,
@@ -139,6 +152,15 @@ fun Quake4Home(
                     Text(text = "Start (controls preview)", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(Modifier.height(8.dp))
+                if (selectedZipName != null) {
+                    Text(
+                        text = "Selected ZIP is saved for the next import step. It is not extracted or passed to the engine yet.",
+                        color = QuakeColors.Cyan,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                }
                 Text(
                     text = "The game engine isn't connected yet, so the game itself can't run.",
                     color = QuakeColors.TextMuted,
