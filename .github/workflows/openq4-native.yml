@@ -126,16 +126,12 @@ jobs:
           from pathlib import Path
           p = Path("builddir/android-arm64/build.ninja")
           text = p.read_text()
-          lines = text.splitlines(keepends=True)
-          changed = False
-          for i, line in enumerate(lines):
-              if "-o libquake4.so " in line and "--end-group" in line:
-                  line = line.replace("-Wl,--start-group ", "").replace(" -Wl,--end-group", "")
-                  lines[i] = line
-                  changed = True
-          if not changed:
-              raise SystemExit("Could not find the libquake4.so link command for the Android linker workaround")
-          p.write_text("".join(lines))
+          # Ninja stores linker flags in variables separate from the actual
+          # build edge, so remove the incompatible group flags across the file.
+          patched = text.replace("-Wl,--start-group", "").replace("-Wl,--end-group", "")
+          if patched == text:
+              raise SystemExit("Could not find Android linker group flags in generated build.ninja")
+          p.write_text(patched)
           PY
           bash tools/build/meson_setup.sh compile -C builddir/android-arm64 -j 4
           bash tools/build/meson_setup.sh install -C builddir/android-arm64 --no-rebuild --skip-subprojects
