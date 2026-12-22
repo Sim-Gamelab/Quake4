@@ -1,4 +1,4 @@
-name: openQ4 Native Android Engine (experimental)
+name: Quake 4 Integrated Native Android APK
 
 on:
   workflow_dispatch:
@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   build-openq4-arm64:
-    name: Build upstream openQ4 ARM64 debug APK
+    name: Build Quake 4 native ARM64 APK
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     env:
@@ -79,6 +79,28 @@ jobs:
               p.write_text(source)
           PY
 
+      - name: Configure integrated Quake 4 app identity
+        working-directory: .tmp/openQ4
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          gradle = Path("mobile/android/app/build.gradle")
+          source = gradle.read_text()
+          old = "applicationId emulator ? 'com.darkmatter.openq4.emulator' :\\n            (questBuild ? 'com.darkmatter.openq4.quest' : 'com.darkmatter.openq4')"
+          new = "applicationId emulator ? 'com.darkmatter.openq4.emulator' :\\n            (questBuild ? 'com.darkmatter.openq4.quest' : 'com.simgamelab.quake4')"
+          if old not in source:
+              raise SystemExit("Could not find the expected phone applicationId expression")
+          gradle.write_text(source.replace(old, new, 1))
+          strings = Path("mobile/android/app/src/main/res/values/strings.xml")
+          if strings.is_file():
+              text = strings.read_text()
+              text = text.replace('<string name="app_name" translatable="false">openQ4</string>',
+                                  '<string name="app_name" translatable="false">Quake 4</string>', 1)
+              strings.write_text(text)
+          PY
+
       - name: Build upstream native engine and dependencies
         working-directory: .tmp/openQ4
         shell: bash
@@ -101,7 +123,7 @@ jobs:
           bash tools/build/meson_setup.sh compile -C builddir/android-arm64 -j 4
           bash tools/build/meson_setup.sh install -C builddir/android-arm64 --no-rebuild --skip-subprojects
 
-      - name: Package upstream openQ4 debug APK
+      - name: Package integrated Quake 4 debug APK
         working-directory: .tmp/openQ4
         shell: bash
         run: |
@@ -115,12 +137,12 @@ jobs:
             assembleDebug
           mkdir -p "${GITHUB_WORKSPACE}/.tmp/openq4-artifact"
           cp builddir/android-apk/app/outputs/apk/debug/app-debug.apk \
-            "${GITHUB_WORKSPACE}/.tmp/openq4-artifact/openq4-upstream-arm64-debug.apk"
+            "${GITHUB_WORKSPACE}/.tmp/openq4-artifact/quake4-native-arm64-debug.apk"
 
-      - name: Upload experimental upstream APK
+      - name: Upload integrated Quake 4 APK
         uses: actions/upload-artifact@v4
         with:
-          name: openq4-upstream-arm64-debug
-          path: .tmp/openq4-artifact/openq4-upstream-arm64-debug.apk
+          name: quake4-native-arm64-debug
+          path: .tmp/openq4-artifact/quake4-native-arm64-debug.apk
           if-no-files-found: error
           compression-level: 0
