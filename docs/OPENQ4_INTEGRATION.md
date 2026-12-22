@@ -17,6 +17,10 @@ Use the upstream [DarkMatter-Productions/openQ4](https://github.com/DarkMatter-P
 
 Source instructions: [Android build guide](https://github.com/DarkMatter-Productions/openQ4/blob/main/docs/dev/android-build.md). Upstream describes Android gameplay as experimental; a successful compile is not proof of gameplay on the Galaxy A16 5G.
 
+## Native build workflow
+
+Use the repository's **Actions → openQ4 Native Android Engine (experimental) → Run workflow** to compile upstream openQ4 and package an ARM64 debug APK as a CI artifact. The artifact is named `openq4-upstream-arm64-debug`. This deliberately builds the upstream standalone host as a separate diagnostic artifact; it does **not** yet replace this repository's Compose app, and it is not evidence that the app's selected SAF folder or touch controls are connected to the engine. The workflow checks out upstream `main`, so reproducible releases still need an explicitly reviewed and pinned upstream commit.
+
 ## Integration sequence
 
 1. Build the upstream native engine and dependencies from the same pinned source revision and NDK.
