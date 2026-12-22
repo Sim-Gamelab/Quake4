@@ -187,7 +187,7 @@ jobs:
               break
           if not changed:
               raise SystemExit("Could not move libtess2 archive into libquake4.so whole-archive window")
-          p.write_text("\\n".join(lines) + "\\n")
+          p.write_text(chr(10).join(lines) + chr(10))
           PY
           bash tools/build/meson_setup.sh compile -C builddir/android-arm64 -j 4
           bash tools/build/meson_setup.sh install -C builddir/android-arm64 --no-rebuild --skip-subprojects
