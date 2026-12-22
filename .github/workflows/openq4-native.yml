@@ -1,0 +1,197 @@
+name: Quake 4 Integrated Native Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/openq4-native-engine]
+    paths:
+      - ".github/workflows/openq4-native.yml"
+      - "app/src/main/**"
+      - "docs/OPENQ4_INTEGRATION.md"
+  pull_request:
+    paths:
+      - ".github/workflows/openq4-native.yml"
+      - "docs/OPENQ4_INTEGRATION.md"
+      - "app/src/main/**"
+
+permissions:
+  contents: read
+
+jobs:
+  build-openq4-arm64:
+    name: Build Quake 4 native ARM64 APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    env:
+      ANDROID_NDK_VERSION: 30.0.16248370
+      GRADLE_USER_HOME: ${{ github.workspace }}/.tmp/gradle-home
+    steps:
+      - name: Checkout this project
+        uses: actions/checkout@v4
+
+      - name: Checkout openQ4 engine source
+        uses: actions/checkout@v4
+        with:
+          repository: DarkMatter-Productions/openQ4
+          ref: main
+          path: .tmp/openQ4
+          persist-credentials: false
+
+      - name: Set up Python and Java
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install build tools and Android SDK components
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install "meson>=1.6" ninja
+          sudo apt-get update
+          sudo apt-get install -y cmake pkg-config
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" \
+            "ndk;${ANDROID_NDK_VERSION}" 'platforms;android-35' 'build-tools;35.0.0'
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/${ANDROID_NDK_VERSION}" >> "${GITHUB_ENV}"
+
+      - name: Set up Gradle 8.12
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12"
+
+      - name: Apply Android libc++ header-order compatibility fix
+        working-directory: .tmp/openQ4
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("src/idlib/precompiled.h")
+          source = p.read_text()
+          anchor = "#ifdef __cplusplus\n"
+          if "#include <complex>" not in source:
+              if anchor not in source:
+                  raise SystemExit("Could not find C++ precompiled-header anchor")
+              source = source.replace(anchor, anchor + "\n// Ensure libc++ <complex> is parsed before Math.h undefines INFINITY.\n#include <complex>\n", 1)
+              p.write_text(source)
+          PY
+
+      - name: Configure integrated Quake 4 app identity
+        working-directory: .tmp/openQ4
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          gradle = Path("mobile/android/app/build.gradle")
+          source = gradle.read_text()
+          old = "applicationId emulator ? 'com.darkmatter.openq4.emulator' :\n            (questBuild ? 'com.darkmatter.openq4.quest' : 'com.darkmatter.openq4')"
+          new = "applicationId emulator ? 'com.darkmatter.openq4.emulator' :\n            (questBuild ? 'com.darkmatter.openq4.quest' : 'com.simgamelab.quake4')"
+          if old not in source:
+              raise SystemExit("Could not find the expected phone applicationId expression")
+          gradle.write_text(source.replace(old, new, 1))
+          strings = Path("mobile/android/app/src/main/res/values/strings.xml")
+          if strings.is_file():
+              text = strings.read_text()
+              text = text.replace('<string name="app_name" translatable="false">openQ4</string>',
+                                  '<string name="app_name" translatable="false">Quake 4</string>', 1)
+              strings.write_text(text)
+          PY
+
+      - name: Build upstream native engine and dependencies
+        working-directory: .tmp/openQ4
+        shell: bash
+        run: |
+          set -euo pipefail
+          task_root="${GITHUB_WORKSPACE}/.tmp/openq4-android-build"
+          mkdir -p "${task_root}/sources"
+          python -m mesonbuild.mesonmain subprojects download sdl3
+          sdl_dir="$(python -c 'import configparser; c=configparser.ConfigParser(); c.read("subprojects/sdl3.wrap"); print(c["wrap-file"]["directory"])')"
+          sdl_source="${GITHUB_WORKSPACE}/.tmp/openQ4/subprojects/${sdl_dir}"
+          openal_version=1.25.2
+          openal_sha256=fb27e5839aa11f0e5b9d33756965291fad5d6909ab928ea1f796f4a1a6877894
+          archive="${task_root}/sources/openal-soft-${openal_version}.tar.gz"
+          curl --fail --location --retry 3 "https://github.com/kcat/openal-soft/archive/refs/tags/${openal_version}.tar.gz" -o "${archive}"
+          printf '%s  %s\n' "${openal_sha256}" "${archive}" | sha256sum --check --strict
+          tar -xzf "${archive}" -C "${task_root}/sources"
+          python tools/build/prepare_android_deps.py --ndk "${ANDROID_NDK_HOME}" --sdl-source "${sdl_source}" --openal-source "${task_root}/sources/openal-soft-${openal_version}" --prefix "${task_root}/deps" --build-root "${task_root}/dependency-builds" --api 24 --jobs 4
+          python tools/build/android_cross.py --ndk "${ANDROID_NDK_HOME}" --api 24 --out "${task_root}/arm64.ini"
+          # Android packages the engine as a single shared object. These three
+          # static libraries have cyclic cross-library references (renderer geometry
+          # calls image helpers; engine/image code also pulls JPEG and inflate code).
+          # Link them whole in the Android shared object so archive order cannot
+          # silently drop required objects. Keep desktop link configuration unchanged.
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("meson.build")
+          source = p.read_text()
+          old_stb = "  stb_vorbis_dep = subproject('stb_vorbis', default_options: fallback_opt).get_variable('stb_vorbis_dep')"
+          new_stb = "  stb_vorbis_sp = subproject('stb_vorbis', default_options: fallback_opt)\n  stb_vorbis_dep = stb_vorbis_sp.get_variable('stb_vorbis_dep')"
+          if old_stb not in source:
+              raise SystemExit("Could not find stb_vorbis dependency declaration")
+          source = source.replace(old_stb, new_stb, 1)
+          old_zlib = "  zlibng_dep = subproject(" + chr(10) + "    'zlib-ng'," + chr(10) + "    default_options: fallback_opt + ['tests=disabled', 'gzfileop=false', 'zlib-compat=false']," + chr(10) + "  ).get_variable('zlib_ng_dep')"
+          new_zlib = "  zlibng_sp = subproject(" + chr(10) + "    'zlib-ng'," + chr(10) + "    default_options: fallback_opt + ['tests=disabled', 'gzfileop=false', 'zlib-compat=false']," + chr(10) + "  )" + chr(10) + "  zlibng_dep = zlibng_sp.get_variable('zlib_ng_dep')"
+          if old_zlib not in source:
+              raise SystemExit("Could not find zlib-ng dependency declaration")
+          source = source.replace(old_zlib, new_zlib, 1)
+          old_link = "  client_link_with = [bse_library, imagetools_library, render_geo_library]"
+          new_link = "  client_link_with = []"
+          if old_link not in source:
+              raise SystemExit("Could not find client_link_with declaration")
+          source = source.replace(old_link, new_link, 1)
+          old_whole = "    android_link_whole = []"
+          new_whole = "    android_link_whole = [openq4_retained_library, rmlui_project.get_variable('rmlui_library'), jsoncpp_project.get_variable('jsoncpp_library'), libtess2_project.get_variable('libtess2_library'), bse_library, imagetools_library, render_geo_library, stb_vorbis_sp.get_variable('stb_vorbis_lib'), zlibng_sp.get_variable('zlib_ng')]"
+          if old_whole not in source:
+              raise SystemExit("Could not find Android link_whole declaration")
+          source = source.replace(old_whole, new_whole, 1)
+          p.write_text(source)
+          PY
+          bash tools/build/meson_setup.sh setup builddir/android-arm64 --cross-file "${task_root}/arm64.ini" --buildtype=debug -Dandroid_deps_root="${task_root}/deps"
+          # Meson's Android link template emits --start-group/--end-group in
+          # variable-expanded positions that NDK lld rejects. Remove the pair
+          # from the generated Ninja build graph before compilation.
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("builddir/android-arm64/build.ninja")
+          if not p.is_file():
+              raise SystemExit("Meson did not generate build.ninja")
+          source = p.read_text()
+          patched = source.replace("-Wl,--start-group", "").replace("-Wl,--end-group", "")
+          if patched == source and ("--start-group" in source or "--end-group" in source):
+              raise SystemExit("Could not patch Android linker group flags")
+
+          # Keep the generated Ninja file byte-for-byte except for the invalid
+          # linker group flags above. libtess2 is already in android_link_whole;
+          # rewriting the full Ninja graph can corrupt its syntax.
+          p.write_text(patched)
+          PY
+          bash tools/build/meson_setup.sh compile -C builddir/android-arm64 -j 4
+          bash tools/build/meson_setup.sh install -C builddir/android-arm64 --no-rebuild --skip-subprojects
+
+      - name: Package integrated Quake 4 debug APK
+        working-directory: .tmp/openQ4
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdl_dir="$(python -c 'import configparser; c=configparser.ConfigParser(); c.read("subprojects/sdl3.wrap"); print(c["wrap-file"]["directory"])')"
+          sdl_source="${GITHUB_WORKSPACE}/.tmp/openQ4/subprojects/${sdl_dir}"
+          gradle --no-daemon -p mobile/android \
+            --project-cache-dir="${GITHUB_WORKSPACE}/.tmp/openq4-android-build/gradle-project" \
+            "-Psdl3SourceRoot=${sdl_source}" \
+            "-Popenq4Stage=${GITHUB_WORKSPACE}/.tmp/openQ4/.install/android/arm64-v8a" \
+            assembleDebug
+          mkdir -p "${GITHUB_WORKSPACE}/.tmp/openq4-artifact"
+          cp builddir/android-apk/app/outputs/apk/debug/app-debug.apk \
+            "${GITHUB_WORKSPACE}/.tmp/openq4-artifact/quake4-native-arm64-debug.apk"
+
+      - name: Upload integrated Quake 4 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: quake4-native-arm64-debug
+          path: .tmp/openq4-artifact/quake4-native-arm64-debug.apk
+          if-no-files-found: error
+          compression-level: 0

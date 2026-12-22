@@ -51,6 +51,7 @@ enum class Notice(val text: String, val isError: Boolean) {
     NotAFolder("That wasn't a usable folder. Please choose another.", isError = true),
     EngineFailed("Couldn't open that. Check that the app is installed.", isError = true),
     PathCopied("Path copied.", isError = false),
+    FolderAccessNotPersisted("This folder provider cannot keep access after the app closes. Choose a folder from a provider that supports persistent access.", isError = true),
 }
 
 /**
