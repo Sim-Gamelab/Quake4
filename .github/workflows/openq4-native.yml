@@ -88,8 +88,8 @@ jobs:
           from pathlib import Path
           gradle = Path("mobile/android/app/build.gradle")
           source = gradle.read_text()
-          old = "applicationId emulator ? 'com.darkmatter.openq4.emulator' :\\n            (questBuild ? 'com.darkmatter.openq4.quest' : 'com.darkmatter.openq4')"
-          new = "applicationId emulator ? 'com.darkmatter.openq4.emulator' :\\n            (questBuild ? 'com.darkmatter.openq4.quest' : 'com.simgamelab.quake4')"
+          old = "applicationId emulator ? 'com.darkmatter.openq4.emulator' :\n            (questBuild ? 'com.darkmatter.openq4.quest' : 'com.darkmatter.openq4')"
+          new = "applicationId emulator ? 'com.darkmatter.openq4.emulator' :\n            (questBuild ? 'com.darkmatter.openq4.quest' : 'com.simgamelab.quake4')"
           if old not in source:
               raise SystemExit("Could not find the expected phone applicationId expression")
           gradle.write_text(source.replace(old, new, 1))
