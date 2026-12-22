@@ -124,15 +124,15 @@ jobs:
           from pathlib import Path
           p = Path("meson.build")
           source = p.read_text()
+          anchor = "  bse_source_discovery = run_command(\n    py,\n    meson.project_source_root() / 'tools' / 'build' / 'list_sources.py',\n    meson.project_source_root(),\n    'src/bse',\n    check: true,\n  )"
+          replacement = "  bse_source_discovery = run_command(\n    py,\n    meson.project_source_root() / 'tools' / 'build' / 'list_sources.py',\n    meson.project_source_root(),\n    'src/bse',\n    'src/bse/BSE_Module.cpp',\n    check: true,\n  )"
+          if anchor not in source:
+              raise SystemExit("Could not find BSE source discovery command")
+          source = source.replace(anchor, replacement, 1)
           anchor = "  bse_sources = files(bse_source_paths)"
           if anchor not in source:
-              raise SystemExit("Could not find BSE source discovery block")
-          replacement = "\n".join([
-              "  bse_source_paths = [path for path in bse_source_paths if not path.endswith('/BSE_Module.cpp') and path != 'BSE_Module.cpp']",
-              "  bse_sources = files(bse_source_paths)",
-              "  openq4_engine_sources += files('src/bse/BSE_Module.cpp')",
-          ])
-          source = source.replace(anchor, replacement, 1)
+              raise SystemExit("Could not find BSE source list")
+          source = source.replace(anchor, anchor + "\n  openq4_engine_sources += files('src/bse/BSE_Module.cpp')", 1)
           p.write_text(source)
           PY
           bash tools/build/meson_setup.sh setup builddir/android-arm64 --cross-file "${task_root}/arm64.ini" --buildtype=debug -Dandroid_deps_root="${task_root}/deps"
