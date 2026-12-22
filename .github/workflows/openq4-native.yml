@@ -1,0 +1,102 @@
+name: openQ4 Native Android Engine (experimental)
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/openq4-native.yml"
+      - "docs/OPENQ4_INTEGRATION.md"
+
+permissions:
+  contents: read
+
+jobs:
+  build-openq4-arm64:
+    name: Build upstream openQ4 ARM64 debug APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    env:
+      ANDROID_NDK_VERSION: 30.0.16248370
+      GRADLE_USER_HOME: ${{ github.workspace }}/.tmp/gradle-home
+    steps:
+      - name: Checkout this project
+        uses: actions/checkout@v4
+
+      - name: Checkout openQ4 engine source
+        uses: actions/checkout@v4
+        with:
+          repository: DarkMatter-Productions/openQ4
+          ref: main
+          path: .tmp/openQ4
+          persist-credentials: false
+
+      - name: Set up Python and Java
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install build tools and Android SDK components
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install "meson>=1.6" ninja
+          sudo apt-get update
+          sudo apt-get install -y cmake pkg-config
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" \
+            "ndk;${ANDROID_NDK_VERSION}" 'platforms;android-35' 'build-tools;35.0.0'
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/${ANDROID_NDK_VERSION}" >> "${GITHUB_ENV}"
+
+      - name: Set up Gradle 8.12
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12"
+
+      - name: Build upstream native engine and dependencies
+        working-directory: .tmp/openQ4
+        shell: bash
+        run: |
+          set -euo pipefail
+          task_root="${GITHUB_WORKSPACE}/.tmp/openq4-android-build"
+          mkdir -p "${task_root}/sources"
+          python -m mesonbuild.mesonmain subprojects download sdl3
+          sdl_dir="$(python -c 'import configparser; c=configparser.ConfigParser(); c.read("subprojects/sdl3.wrap"); print(c["wrap-file"]["directory"])')"
+          sdl_source="${GITHUB_WORKSPACE}/.tmp/openQ4/subprojects/${sdl_dir}"
+          openal_version=1.25.2
+          openal_sha256=fb27e5839aa11f0e5b9d33756965291fad5d6909ab928ea1f796f4a1a6877894
+          archive="${task_root}/sources/openal-soft-${openal_version}.tar.gz"
+          curl --fail --location --retry 3 "https://github.com/kcat/openal-soft/archive/refs/tags/${openal_version}.tar.gz" -o "${archive}"
+          printf '%s  %s\n' "${openal_sha256}" "${archive}" | sha256sum --check --strict
+          tar -xzf "${archive}" -C "${task_root}/sources"
+          python tools/build/prepare_android_deps.py --ndk "${ANDROID_NDK_HOME}" --sdl-source "${sdl_source}" --openal-source "${task_root}/sources/openal-soft-${openal_version}" --prefix "${task_root}/deps" --build-root "${task_root}/dependency-builds" --api 24 --jobs 4
+          python tools/build/android_cross.py --ndk "${ANDROID_NDK_HOME}" --api 24 --out "${task_root}/arm64.ini"
+          bash tools/build/meson_setup.sh setup builddir/android-arm64 --cross-file "${task_root}/arm64.ini" --buildtype=debug -Dandroid_deps_root="${task_root}/deps"
+          bash tools/build/meson_setup.sh compile -C builddir/android-arm64 -j 4
+          bash tools/build/meson_setup.sh install -C builddir/android-arm64 --no-rebuild --skip-subprojects
+
+      - name: Package upstream openQ4 debug APK
+        working-directory: .tmp/openQ4
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdl_dir="$(python -c 'import configparser; c=configparser.ConfigParser(); c.read("subprojects/sdl3.wrap"); print(c["wrap-file"]["directory"])')"
+          sdl_source="${GITHUB_WORKSPACE}/.tmp/openQ4/subprojects/${sdl_dir}"
+          gradle --no-daemon -p mobile/android \
+            --project-cache-dir="${GITHUB_WORKSPACE}/.tmp/openq4-android-build/gradle-project" \
+            "-Psdl3SourceRoot=${sdl_source}" \
+            "-Popenq4Stage=${GITHUB_WORKSPACE}/.tmp/openQ4/.install/android/arm64-v8a" \
+            assembleDebug
+          mkdir -p "${GITHUB_WORKSPACE}/.tmp/openq4-artifact"
+          cp builddir/android-apk/app/outputs/apk/debug/app-debug.apk \
+            "${GITHUB_WORKSPACE}/.tmp/openq4-artifact/openq4-upstream-arm64-debug.apk"
+
+      - name: Upload experimental upstream APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: openq4-upstream-arm64-debug
+          path: .tmp/openq4-artifact/openq4-upstream-arm64-debug.apk
+          if-no-files-found: error
+          compression-level: 0
