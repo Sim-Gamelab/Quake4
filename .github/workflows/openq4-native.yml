@@ -144,6 +144,20 @@ endif
           p.write_text(source.replace(old, new, 1))
           PY
           bash tools/build/meson_setup.sh setup builddir/android-arm64 --cross-file "${task_root}/arm64.ini" --buildtype=debug -Dandroid_deps_root="${task_root}/deps"
+          # Meson's Android link template emits --start-group/--end-group in
+          # variable-expanded positions that NDK lld rejects. Remove the pair
+          # from the generated Ninja build graph before compilation.
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("builddir/android-arm64/build.ninja")
+          if not p.is_file():
+              raise SystemExit("Meson did not generate build.ninja")
+          source = p.read_text()
+          patched = source.replace("-Wl,--start-group", "").replace("-Wl,--end-group", "")
+          if patched == source and ("--start-group" in source or "--end-group" in source):
+              raise SystemExit("Could not patch Android linker group flags")
+          p.write_text(patched)
+          PY
           bash tools/build/meson_setup.sh compile -C builddir/android-arm64 -j 4
           bash tools/build/meson_setup.sh install -C builddir/android-arm64 --no-rebuild --skip-subprojects
 
