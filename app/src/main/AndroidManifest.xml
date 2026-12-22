@@ -7,6 +7,13 @@
         without any storage permission.
     -->
 
+    <!-- Lets this app see whether the engine apps it can open are installed (Android 11+ package visibility).
+         Keep in sync with KnownEngines in engine/EngineApp.kt. -->
+    <queries>
+        <package android:name="com.karin.idTech4Amm" />
+        <package android:name="com.winlator" />
+    </queries>
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"

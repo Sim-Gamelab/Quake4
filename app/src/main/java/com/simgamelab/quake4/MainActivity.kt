@@ -1,8 +1,12 @@
 package com.simgamelab.quake4
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.net.Uri
 import android.os.Bundle
+import android.provider.DocumentsContract
 import android.util.Log
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -14,6 +18,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
@@ -23,6 +28,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.simgamelab.quake4.engine.EngineApp
+import com.simgamelab.quake4.engine.EngineStatus
+import com.simgamelab.quake4.engine.engineStatuses
+import com.simgamelab.quake4.engine.openEngine
+import com.simgamelab.quake4.engine.openWebPage
+import com.simgamelab.quake4.selection.FolderLabel
 import com.simgamelab.quake4.selection.ScanUi
 import com.simgamelab.quake4.selection.SelectedFolder
 import com.simgamelab.quake4.selection.describeFolder
@@ -45,6 +56,15 @@ private val SelectedFolderSaver = listSaver<SelectedFolder?, String>(
 )
 
 class MainActivity : ComponentActivity() {
+
+    /** Bumped every time the app returns to the foreground, so installed engine apps are re-detected. */
+    private var resumeTick by mutableIntStateOf(0)
+
+    override fun onResume() {
+        super.onResume()
+        resumeTick++
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -73,6 +93,24 @@ class MainActivity : ComponentActivity() {
                         val result = withContext(Dispatchers.IO) { resolver.scanQuake4(Uri.parse(uri)) }
                         scan = ScanUi.Done(result)
                     }
+                }
+
+                // Which engine apps are installed. Re-checked on every return to this app.
+                var engines by remember { mutableStateOf<List<EngineStatus>>(emptyList()) }
+                LaunchedEffect(resumeTick) { engines = engineStatuses() }
+
+                // Folder to give an engine app: guessed from the picked folder, adjusted by what the scan found.
+                val pickedBaseDirectly = (scan as? ScanUi.Done)?.result?.let {
+                    it.status == com.simgamelab.quake4.selection.ScanStatus.Valid && it.baseFolder == null
+                } == true
+                val dataPath = selected?.let { folder ->
+                    val treeId = try {
+                        DocumentsContract.getTreeDocumentId(Uri.parse(folder.uri))
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Could not read tree id", e)
+                        null
+                    }
+                    FolderLabel.engineDataPath(treeId, pickedBaseDirectly)
                 }
 
                 // Full-screen and awake while on the game screen.
@@ -131,6 +169,20 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         onStartClick = { screenName = Screen.Intro.name },
+                        engines = engines,
+                        dataPath = dataPath,
+                        onOpenEngine = { app: EngineApp ->
+                            if (!openEngine(app)) notice = Notice.EngineFailed
+                        },
+                        onGetEngine = { app: EngineApp ->
+                            val url = app.installPageUrl
+                            if (url == null || !openWebPage(url)) notice = Notice.EngineFailed
+                        },
+                        onCopyPath = { path ->
+                            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("Quake 4 data folder", path))
+                            notice = Notice.PathCopied
+                        },
                     )
 
                     Screen.Intro -> SimLabsIntro(onFinished = { screenName = Screen.Game.name })

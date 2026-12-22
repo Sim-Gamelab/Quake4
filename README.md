@@ -17,11 +17,12 @@ You must supply your own, legally obtained Quake 4 game data (kept in a folder o
 - Landscape-only (sensor landscape). Dark navy/black UI with cyan accents.
 - **Select Folder** uses the Storage Access Framework (`ACTION_OPEN_DOCUMENT_TREE`). No storage permissions are requested (the manifest declares none). Cancel, a missing picker and unusable results are handled without crashing.
 - **File check** (read-only, names only; no file is opened, copied or run): looks for a `q4base` folder containing `.pk4` archives (or `.pk4` files directly, if you picked `q4base` itself), and lists setup/installer/executable files next to it (`Setup.exe`, `install.exe`, `Quake4.exe`, `.msi`, `quake4*.run`). Only the folder name `q4base` has been verified; the exact `.pk4` list of a retail install has not, so one or more `.pk4` files is accepted.
+- **Play with an engine app:** once a folder is chosen, a card lists engine apps this app can open. It shows **Open** if the app is installed and **Get** (a download page) if not. Currently: **idTech4A++** (package `com.karin.idTech4Amm`, id verified from its IzzyOnDroid listing) and **Winlator** (shown only if installed; its package id `com.winlator` is unverified and forks differ). The card also shows a **best-guess file path** for the chosen folder (e.g. `/storage/emulated/0/Games/Quake 4`) with a **Copy path** button, to type into the engine app. Paths are guessed only for internal storage, SD-card volumes and `raw:` ids; otherwise the app says it can't work one out. This app does not bundle, control or configure either engine; it only opens them. It does not pass the folder to them.
 - **Start (controls preview)** plays a short "Sim Labs" intro (tap to skip), then opens the game screen with an on-screen gamepad: left stick (move), right stick (look), Fire, Jump, Crouch, Reload, Use, Prev/Next weapon. Multi-touch works. The live input values are shown on screen.
 
 ## What does not work yet
 
-- **The game does not run.** The game screen is a controls preview: the pad produces input values (`GamepadState`), but no engine reads them.
+- **This app does not run the game.** The game screen is a controls preview: the pad produces input values (`GamepadState`), but no engine reads them. Playing means opening an engine app (above), which is untested with Quake 4 on the target phone. The on-screen gamepad here is not connected to those apps.
 - **Setup files are only detected, not run.** `Setup.exe` / `Quake4.exe` are Windows programs and Android cannot run them directly. Running Quake 4 needs an Android engine or compatibility layer, which is the engine feasibility work (see the roadmap).
 - Folder contents are not validated beyond the check above, and nothing is imported or copied.
 
@@ -47,6 +48,8 @@ app/src/main/java/com/simgamelab/quake4/
   selection/FolderPicking.kt   folder URI check + display-name lookup
   selection/Quake4Scan.kt      file-check rules (pure Kotlin, unit-tested)
   selection/FolderScanner.kt   read-only directory listing via the Storage Access Framework
+  engine/EngineApp.kt          known engine apps (package ids, notes)
+  engine/EngineLauncher.kt     detect / open engine apps, open web pages
   gamepad/JoystickMath.kt      touch-to-axis maths (pure Kotlin, unit-tested)
   gamepad/GamepadState.kt      current pad input (what an engine layer would read)
   gamepad/GamepadControls.kt   Joystick and button composables

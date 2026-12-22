@@ -21,6 +21,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,11 +29,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.simgamelab.quake4.engine.EngineApp
+import com.simgamelab.quake4.engine.EngineStatus
 import com.simgamelab.quake4.selection.ScanResult
 import com.simgamelab.quake4.selection.ScanStatus
 import com.simgamelab.quake4.selection.ScanUi
@@ -45,6 +49,8 @@ enum class Notice(val text: String, val isError: Boolean) {
     PickerUnavailable("No folder picker is available on this device.", isError = true),
     PickerFailed("Couldn't open the folder picker. Please try again.", isError = true),
     NotAFolder("That wasn't a usable folder. Please choose another.", isError = true),
+    EngineFailed("Couldn't open that. Check that the app is installed.", isError = true),
+    PathCopied("Path copied.", isError = false),
 }
 
 /**
@@ -56,8 +62,13 @@ fun Quake4Home(
     selected: SelectedFolder?,
     scan: ScanUi,
     notice: Notice?,
+    engines: List<EngineStatus>,
+    dataPath: String?,
     onSelectClick: () -> Unit,
     onStartClick: () -> Unit,
+    onOpenEngine: (EngineApp) -> Unit,
+    onGetEngine: (EngineApp) -> Unit,
+    onCopyPath: (String) -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -149,6 +160,9 @@ fun Quake4Home(
             ) {
                 StatusCard(selected)
                 if (selected != null) ScanCard(scan)
+                if (selected != null) {
+                    EnginesCard(engines, dataPath, onOpenEngine, onGetEngine, onCopyPath)
+                }
                 if (notice != null) {
                     Text(
                         text = notice.text,
@@ -210,6 +224,74 @@ private fun ScanCard(scan: ScanUi) {
             ScanUi.Idle, ScanUi.Scanning ->
                 Text("Checking files…", color = QuakeColors.TextMuted, fontSize = 15.sp)
             is ScanUi.Done -> ScanDetails(scan.result)
+        }
+    }
+}
+
+@Composable
+private fun EnginesCard(
+    engines: List<EngineStatus>,
+    dataPath: String?,
+    onOpen: (EngineApp) -> Unit,
+    onGet: (EngineApp) -> Unit,
+    onCopyPath: (String) -> Unit,
+) {
+    Card {
+        Text(
+            text = "Play with an engine app",
+            color = QuakeColors.Cyan,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            text = "This app doesn't run the game itself. It opens another app that can. Quake 4 on this phone is untested.",
+            color = QuakeColors.TextMuted,
+            fontSize = 12.sp,
+        )
+        engines.forEach { status ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(status.app.label, color = QuakeColors.TextPrimary, fontSize = 15.sp)
+                    Text(status.app.note, color = QuakeColors.TextMuted, fontSize = 12.sp)
+                }
+                if (status.installed) {
+                    OutlinedButton(
+                        onClick = { onOpen(status.app) },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = QuakeColors.Cyan),
+                    ) { Text("Open") }
+                } else if (status.app.installPageUrl != null) {
+                    OutlinedButton(
+                        onClick = { onGet(status.app) },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = QuakeColors.Cyan),
+                    ) { Text("Get") }
+                }
+            }
+        }
+        if (dataPath != null) {
+            Text(
+                text = "Game data folder to give the engine app (a guess; confirm it there):",
+                color = QuakeColors.TextMuted,
+                fontSize = 12.sp,
+            )
+            Text(
+                text = dataPath,
+                color = QuakeColors.TextPrimary,
+                fontSize = 13.sp,
+                fontFamily = FontFamily.Monospace,
+            )
+            TextButton(onClick = { onCopyPath(dataPath) }) {
+                Text("Copy path", color = QuakeColors.Cyan)
+            }
+        } else {
+            Text(
+                text = "Couldn't work out a file path for this folder. Pick the folder again inside the engine app.",
+                color = QuakeColors.TextMuted,
+                fontSize = 12.sp,
+            )
         }
     }
 }
