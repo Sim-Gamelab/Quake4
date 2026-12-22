@@ -119,29 +119,26 @@ jobs:
           tar -xzf "${archive}" -C "${task_root}/sources"
           python tools/build/prepare_android_deps.py --ndk "${ANDROID_NDK_HOME}" --sdl-source "${sdl_source}" --openal-source "${task_root}/sources/openal-soft-${openal_version}" --prefix "${task_root}/deps" --build-root "${task_root}/dependency-builds" --api 24 --jobs 4
           python tools/build/android_cross.py --ndk "${ANDROID_NDK_HOME}" --api 24 --out "${task_root}/arm64.ini"
-          # The Android NDK lld rejects Meson's generated --end-group in the engine
-          # link. Keep the integrated BSE entry-point object in the engine shared
-          # library directly so its exported bridge symbols cannot be dropped from
-          # the static archive while preserving the remaining BSE implementation.
+          # Keep BSE_Module.cpp in the engine shared library instead of its archive.
           python - <<'PY'
           from pathlib import Path
           p = Path("meson.build")
           source = p.read_text()
-          old = """  bse_sources = files(bse_source_paths)
-  endif
-endif
-"""
-          new = """  bse_source_paths = [path for path in bse_source_paths if not path.endswith('/BSE_Module.cpp') and path != 'BSE_Module.cpp']
-  bse_sources = files(bse_source_paths)
-  # Compile BSE_Module.cpp directly into libquake4.so so its engine-facing
-  # bridge symbols are not lost when the BSE static archive is linked.
-  openq4_engine_sources += files('src/bse/BSE_Module.cpp')
-  endif
-endif
-"""
-          if old not in source:
-              raise SystemExit("Could not find BSE source discovery block to patch")
-          p.write_text(source.replace(old, new, 1))
+          old = "\\n".join([
+              "  bse_sources = files(bse_source_paths)",
+              "endif",
+              "if build_engine or get_option('build_native_tests')",
+          ])
+          # Patch the source discovery block without embedding raw, low-indented
+          # multiline text inside this YAML shell block.
+          anchor = "  bse_sources = files(bse_source_paths)"
+          if anchor not in source:
+              raise SystemExit("Could not find BSE source discovery block")
+          replacement = """  bse_source_paths = [path for path in bse_source_paths if not path.endswith('/BSE_Module.cpp') and path != 'BSE_Module.cpp']
+          bse_sources = files(bse_source_paths)
+          openq4_engine_sources += files('src/bse/BSE_Module.cpp')"""
+          source = source.replace(anchor, replacement, 1)
+          p.write_text(source)
           PY
           bash tools/build/meson_setup.sh setup builddir/android-arm64 --cross-file "${task_root}/arm64.ini" --buildtype=debug -Dandroid_deps_root="${task_root}/deps"
           # Meson's Android link template emits --start-group/--end-group in
