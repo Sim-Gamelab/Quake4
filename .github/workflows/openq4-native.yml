@@ -2,6 +2,12 @@ name: openQ4 Native Android Engine (experimental)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/openq4-native-engine]
+    paths:
+      - ".github/workflows/openq4-native.yml"
+      - "app/src/main/**"
+      - "docs/OPENQ4_INTEGRATION.md"
   pull_request:
     paths:
       - ".github/workflows/openq4-native.yml"
