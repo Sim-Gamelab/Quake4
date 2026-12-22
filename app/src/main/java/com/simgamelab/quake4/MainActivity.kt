@@ -88,6 +88,28 @@ class MainActivity : ComponentActivity() {
 
                 var notice by remember { mutableStateOf<Notice?>(null) }
                 var scan by remember { mutableStateOf<ScanUi>(ScanUi.Idle) }
+                var selectedZipName by rememberSaveable { mutableStateOf(folderPrefs.getString("zip_name", null)) }
+                val zipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                    if (uri == null) {
+                        notice = Notice.Cancelled
+                    } else {
+                        val persisted = runCatching {
+                            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }.isSuccess
+                        if (persisted) {
+                            val name = runCatching {
+                                contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                                }
+                            }.getOrNull() ?: uri.lastPathSegment ?: "Quake4.zip"
+                            folderPrefs.edit().putString("zip_uri", uri.toString()).putString("zip_name", name).apply()
+                            selectedZipName = name
+                            notice = Notice.ZipSelected
+                        } else {
+                            notice = Notice.ZipAccessNotPersisted
+                        }
+                    }
+                }
 
                 // Re-check the files whenever a different folder is chosen. Read-only, off the main thread.
                 LaunchedEffect(selected?.uri) {
@@ -181,6 +203,8 @@ class MainActivity : ComponentActivity() {
                 when (screen) {
                     Screen.Home -> Quake4Home(
                         selected = selected,
+                        selectedZipName = selectedZipName,
+                        onSelectZipClick = { zipPicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
                         scan = scan,
                         notice = notice,
                         onSelectClick = {
