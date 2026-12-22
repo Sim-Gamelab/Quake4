@@ -124,19 +124,14 @@ jobs:
           from pathlib import Path
           p = Path("meson.build")
           source = p.read_text()
-          old = "\\n".join([
-              "  bse_sources = files(bse_source_paths)",
-              "endif",
-              "if build_engine or get_option('build_native_tests')",
-          ])
-          # Patch the source discovery block without embedding raw, low-indented
-          # multiline text inside this YAML shell block.
           anchor = "  bse_sources = files(bse_source_paths)"
           if anchor not in source:
               raise SystemExit("Could not find BSE source discovery block")
-          replacement = """  bse_source_paths = [path for path in bse_source_paths if not path.endswith('/BSE_Module.cpp') and path != 'BSE_Module.cpp']
-          bse_sources = files(bse_source_paths)
-          openq4_engine_sources += files('src/bse/BSE_Module.cpp')"""
+          replacement = "\\n".join([
+              "  bse_source_paths = [path for path in bse_source_paths if not path.endswith('/BSE_Module.cpp') and path != 'BSE_Module.cpp']",
+              "  bse_sources = files(bse_source_paths)",
+              "  openq4_engine_sources += files('src/bse/BSE_Module.cpp')",
+          ])
           source = source.replace(anchor, replacement, 1)
           p.write_text(source)
           PY
