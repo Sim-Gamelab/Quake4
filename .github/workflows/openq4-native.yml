@@ -164,30 +164,10 @@ jobs:
           if patched == source and ("--start-group" in source or "--end-group" in source):
               raise SystemExit("Could not patch Android linker group flags")
 
-          # libtess2 is a static dependency of the retained UI archive. Ensure
-          # its objects are extracted while the whole-archive window is active,
-          # otherwise ld.lld leaves tessNewTess/tessTesselate unresolved.
-          lines = patched.splitlines()
-          changed = False
-          for index, line in enumerate(lines):
-              if "libquake4.so" not in line or "-Wl,--whole-archive" not in line:
-                  continue
-              import re
-              match = re.search(r"\S*subprojects/libtess2-[^\s]*/libtess2\.a", line)
-              if not match:
-                  continue
-              archive = match.group(0)
-              line = line.replace(archive, "", 1)
-              marker = "-Wl,--no-whole-archive"
-              if marker not in line:
-                  raise SystemExit("Could not find whole-archive boundary in libquake4.so link command")
-              line = line.replace(marker, archive + " " + marker, 1)
-              lines[index] = line
-              changed = True
-              break
-          if not changed:
-              raise SystemExit("Could not move libtess2 archive into libquake4.so whole-archive window")
-          p.write_text(chr(10).join(lines) + chr(10))
+          # Keep the generated Ninja file byte-for-byte except for the invalid
+          # linker group flags above. libtess2 is already in android_link_whole;
+          # rewriting the full Ninja graph can corrupt its syntax.
+          p.write_text(patched)
           PY
           bash tools/build/meson_setup.sh compile -C builddir/android-arm64 -j 4
           bash tools/build/meson_setup.sh install -C builddir/android-arm64 --no-rebuild --skip-subprojects
