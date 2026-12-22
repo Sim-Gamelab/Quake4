@@ -119,19 +119,22 @@ jobs:
           tar -xzf "${archive}" -C "${task_root}/sources"
           python tools/build/prepare_android_deps.py --ndk "${ANDROID_NDK_HOME}" --sdl-source "${sdl_source}" --openal-source "${task_root}/sources/openal-soft-${openal_version}" --prefix "${task_root}/deps" --build-root "${task_root}/dependency-builds" --api 24 --jobs 4
           python tools/build/android_cross.py --ndk "${ANDROID_NDK_HOME}" --api 24 --out "${task_root}/arm64.ini"
-          # Android's shared engine must retain all BSE objects; the static BSE
-          # archive has cyclic references to engine symbols, so link it whole.
+          # Android packages the engine as a single shared object. These three
+          # static libraries have cyclic cross-library references (renderer geometry
+          # calls image helpers; engine/image code also pulls JPEG and inflate code).
+          # Link them whole in the Android shared object so archive order cannot
+          # silently drop required objects. Keep desktop link configuration unchanged.
           python - <<'PY'
           from pathlib import Path
           p = Path("meson.build")
           source = p.read_text()
           old_link = "  client_link_with = [bse_library, imagetools_library, render_geo_library]"
-          new_link = "  client_link_with = [imagetools_library, render_geo_library]"
+          new_link = "  client_link_with = []"
           if old_link not in source:
               raise SystemExit("Could not find client_link_with declaration")
           source = source.replace(old_link, new_link, 1)
           old_whole = "    android_link_whole = []"
-          new_whole = "    android_link_whole = [bse_library]"
+          new_whole = "    android_link_whole = [bse_library, imagetools_library, render_geo_library]"
           if old_whole not in source:
               raise SystemExit("Could not find Android link_whole declaration")
           source = source.replace(old_whole, new_whole, 1)
