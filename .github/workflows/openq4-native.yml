@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/openq4-native.yml"
       - "docs/OPENQ4_INTEGRATION.md"
+      - "app/src/main/**"
 
 permissions:
   contents: read
@@ -54,6 +55,23 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.12"
+
+      - name: Apply Android libc++ header-order compatibility fix
+        working-directory: .tmp/openQ4
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("src/idlib/precompiled.h")
+          source = p.read_text()
+          anchor = "#ifdef __cplusplus\n"
+          if "#include <complex>" not in source:
+              if anchor not in source:
+                  raise SystemExit("Could not find C++ precompiled-header anchor")
+              source = source.replace(anchor, anchor + "\n// Ensure libc++ <complex> is parsed before Math.h undefines INFINITY.\n#include <complex>\n", 1)
+              p.write_text(source)
+          PY
 
       - name: Build upstream native engine and dependencies
         working-directory: .tmp/openQ4
