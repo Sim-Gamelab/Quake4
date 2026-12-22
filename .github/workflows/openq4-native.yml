@@ -127,7 +127,7 @@ jobs:
           anchor = "  bse_sources = files(bse_source_paths)"
           if anchor not in source:
               raise SystemExit("Could not find BSE source discovery block")
-          replacement = "\\n".join([
+                    replacement = "\n".join([
               "  bse_source_paths = [path for path in bse_source_paths if not path.endswith('/BSE_Module.cpp') and path != 'BSE_Module.cpp']",
               "  bse_sources = files(bse_source_paths)",
               "  openq4_engine_sources += files('src/bse/BSE_Module.cpp')",
