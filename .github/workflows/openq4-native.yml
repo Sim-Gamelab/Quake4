@@ -128,13 +128,18 @@ jobs:
           from pathlib import Path
           p = Path("meson.build")
           source = p.read_text()
+          old_stb = "  stb_vorbis_dep = subproject('stb_vorbis', default_options: fallback_opt).get_variable('stb_vorbis_dep')"
+          new_stb = "  stb_vorbis_sp = subproject('stb_vorbis', default_options: fallback_opt)\n  stb_vorbis_dep = stb_vorbis_sp.get_variable('stb_vorbis_dep')"
+          if old_stb not in source:
+              raise SystemExit("Could not find stb_vorbis dependency declaration")
+          source = source.replace(old_stb, new_stb, 1)
           old_link = "  client_link_with = [bse_library, imagetools_library, render_geo_library]"
           new_link = "  client_link_with = []"
           if old_link not in source:
               raise SystemExit("Could not find client_link_with declaration")
           source = source.replace(old_link, new_link, 1)
           old_whole = "    android_link_whole = []"
-          new_whole = "    android_link_whole = [bse_library, imagetools_library, render_geo_library]"
+          new_whole = "    android_link_whole = [bse_library, imagetools_library, render_geo_library, stb_vorbis_sp.get_variable('stb_vorbis_lib')]"
           if old_whole not in source:
               raise SystemExit("Could not find Android link_whole declaration")
           source = source.replace(old_whole, new_whole, 1)
