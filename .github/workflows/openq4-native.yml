@@ -120,6 +120,23 @@ jobs:
           python tools/build/prepare_android_deps.py --ndk "${ANDROID_NDK_HOME}" --sdl-source "${sdl_source}" --openal-source "${task_root}/sources/openal-soft-${openal_version}" --prefix "${task_root}/deps" --build-root "${task_root}/dependency-builds" --api 24 --jobs 4
           python tools/build/android_cross.py --ndk "${ANDROID_NDK_HOME}" --api 24 --out "${task_root}/arm64.ini"
           bash tools/build/meson_setup.sh setup builddir/android-arm64 --cross-file "${task_root}/arm64.ini" --buildtype=debug -Dandroid_deps_root="${task_root}/deps"
+          # Android NDK lld rejects Meson's generated --end-group on the engine
+          # shared library. Keep the static libraries in their declared link order.
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("builddir/android-arm64/build.ninja")
+          text = p.read_text()
+          lines = text.splitlines(keepends=True)
+          changed = False
+          for i, line in enumerate(lines):
+              if "-o libquake4.so " in line and "--end-group" in line:
+                  line = line.replace("-Wl,--start-group ", "").replace(" -Wl,--end-group", "")
+                  lines[i] = line
+                  changed = True
+          if not changed:
+              raise SystemExit("Could not find the libquake4.so link command for the Android linker workaround")
+          p.write_text("".join(lines))
+          PY
           bash tools/build/meson_setup.sh compile -C builddir/android-arm64 -j 4
           bash tools/build/meson_setup.sh install -C builddir/android-arm64 --no-rebuild --skip-subprojects
 
