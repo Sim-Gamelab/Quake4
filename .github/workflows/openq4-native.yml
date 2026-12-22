@@ -119,20 +119,32 @@ jobs:
           tar -xzf "${archive}" -C "${task_root}/sources"
           python tools/build/prepare_android_deps.py --ndk "${ANDROID_NDK_HOME}" --sdl-source "${sdl_source}" --openal-source "${task_root}/sources/openal-soft-${openal_version}" --prefix "${task_root}/deps" --build-root "${task_root}/dependency-builds" --api 24 --jobs 4
           python tools/build/android_cross.py --ndk "${ANDROID_NDK_HOME}" --api 24 --out "${task_root}/arm64.ini"
-          bash tools/build/meson_setup.sh setup builddir/android-arm64 --cross-file "${task_root}/arm64.ini" --buildtype=debug -Dandroid_deps_root="${task_root}/deps"
-          # Android NDK lld rejects Meson's generated --end-group on the engine
-          # shared library. Keep the static libraries in their declared link order.
+          # The Android NDK lld rejects Meson's generated --end-group in the engine
+          # link. Keep the integrated BSE entry-point object in the engine shared
+          # library directly so its exported bridge symbols cannot be dropped from
+          # the static archive while preserving the remaining BSE implementation.
           python - <<'PY'
           from pathlib import Path
-          p = Path("builddir/android-arm64/build.ninja")
-          text = p.read_text()
-          # Ninja stores linker flags in variables separate from the actual
-          # build edge, so remove the incompatible group flags across the file.
-          patched = text.replace("-Wl,--start-group", "").replace("-Wl,--end-group", "")
-          if patched == text:
-              raise SystemExit("Could not find Android linker group flags in generated build.ninja")
-          p.write_text(patched)
+          p = Path("meson.build")
+          source = p.read_text()
+          old = """  bse_sources = files(bse_source_paths)
+  endif
+endif
+"""
+          new = """  bse_sources = files(bse_source_paths)
+  # BSE_Module.cpp owns the engine-facing integration symbols. Compile this
+  # translation unit into libquake4.so rather than relying on archive extraction.
+  bse_module = files('src/bse/BSE_Module.cpp')
+  bse_sources = bse_sources - bse_module
+  openq4_engine_sources += bse_module
+  endif
+endif
+"""
+          if old not in source:
+              raise SystemExit("Could not find BSE source discovery block to patch")
+          p.write_text(source.replace(old, new, 1))
           PY
+          bash tools/build/meson_setup.sh setup builddir/android-arm64 --cross-file "${task_root}/arm64.ini" --buildtype=debug -Dandroid_deps_root="${task_root}/deps"
           bash tools/build/meson_setup.sh compile -C builddir/android-arm64 -j 4
           bash tools/build/meson_setup.sh install -C builddir/android-arm64 --no-rebuild --skip-subprojects
 
