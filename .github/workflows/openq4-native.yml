@@ -131,12 +131,11 @@ jobs:
   endif
 endif
 """
-          new = """  bse_sources = files(bse_source_paths)
-  # BSE_Module.cpp owns the engine-facing integration symbols. Compile this
-  # translation unit into libquake4.so rather than relying on archive extraction.
-  bse_module = files('src/bse/BSE_Module.cpp')
-  bse_sources = bse_sources - bse_module
-  openq4_engine_sources += bse_module
+          new = """  bse_source_paths = [path for path in bse_source_paths if not path.endswith('/BSE_Module.cpp') and path != 'BSE_Module.cpp']
+  bse_sources = files(bse_source_paths)
+  # Compile BSE_Module.cpp directly into libquake4.so so its engine-facing
+  # bridge symbols are not lost when the BSE static archive is linked.
+  openq4_engine_sources += files('src/bse/BSE_Module.cpp')
   endif
 endif
 """
